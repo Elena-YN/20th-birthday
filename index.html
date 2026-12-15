@@ -341,7 +341,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lamp);outl
     <button class="scroll-hit scroll-hit--1" data-scroll="0" aria-label="打开第一条信纸上的祝福"></button>
     <button class="scroll-hit scroll-hit--2" data-scroll="1" aria-label="打开第二条信纸上的祝福"></button>
     <button class="scroll-hit scroll-hit--3" data-scroll="2" aria-label="打开第三条信纸上的祝福"></button>
-    <p class="finale__hint" id="finale-hint">点雪地飘雪花 · 点木马旋转 · 点信纸留言</p>
+    <p class="finale__hint" id="finale-hint">点击树上的信封查看每日更新的留言</p>
     <button class="finale__write" id="write-btn">✎ 写下祝福</button>
     <button class="finale__replay" id="replay-btn" aria-label="回到开头重播">↻ 重播</button>
   </section>
@@ -1365,7 +1365,7 @@ let ambientTimer = null;
 function startFinale(){
   sizeFX();
   sceneFinale.classList.remove('is-running');
-  finaleHint.textContent = '点雪地飘雪花 · 点木马旋转 · 点信纸留言';
+  finaleHint.textContent = '点击树上的信封查看每日更新的留言';
   clearInterval(ambientTimer);
   ambientTimer = setInterval(() => {
     if(!sceneFinale.classList.contains('is-active')) return;
@@ -1376,7 +1376,7 @@ function startFinale(){
 carouselHit.addEventListener('click', e => {
   e.stopPropagation();
   const running = sceneFinale.classList.toggle('is-running');
-  finaleHint.textContent = running ? '木马转起来了 · 再点一次停下' : '点雪地飘雪花 · 点木马旋转 · 点信纸留言';
+  finaleHint.textContent = running ? '木马转起来了 · 再点一次停下' : '点击树上的信封查看每日更新的留言';
   const box = phone.getBoundingClientRect();
   launchFirework(box.width * .485, box.height * .72);
 });
