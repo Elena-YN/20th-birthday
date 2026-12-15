@@ -200,25 +200,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lamp);outl
 .finale__replay:hover{background:rgba(31,140,203,.6);transform:scale(1.05)}
 
 /* 信纸留言弹层 */
-.note-scroll,.note-editor{position:absolute;inset:0;overflow-y:auto;padding:12% 8% 10%;z-index:3}
+.note-scroll{position:absolute;inset:0;overflow-y:auto;padding:12% 8% 10%;z-index:3}
 .note-scroll__title{font-family:var(--font-display);color:var(--paper);font-size:1.5rem;margin:0 0 .2em}
 .note-scroll__count{font-family:var(--font-label);font-size:.7rem;color:#c9b98f;margin:0 0 1.2em}
 .note-item{background:var(--paper);color:var(--ink);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
 .note-item__meta{font-family:var(--font-label);font-size:.66rem;letter-spacing:.12em;color:#8a7658;margin:0 0 .5em}
 .note-item__text{font-family:'Noto Serif SC',serif;font-size:.9rem;line-height:1.85;margin:0;white-space:pre-wrap;word-break:break-word}
 .note-empty{color:rgba(255,255,255,.75);font-family:'Noto Serif SC',serif;text-align:center;margin-top:30%;line-height:1.9}
-.note-editor h3{font-family:var(--font-display);color:var(--paper);font-size:1.4rem;margin:0 0 1em}
-.scroll-pick{display:flex;gap:10px;margin-bottom:16px}
-.scroll-pick button{flex:1;padding:10px 0;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(11,26,48,.5);color:var(--ice);font-size:.78rem;cursor:pointer}
-.scroll-pick button.is-active{background:var(--lamp);color:var(--ink);border-color:var(--lamp)}
-.field{display:block;margin-bottom:14px;color:var(--paper);font-size:.78rem}
-.field input,.field textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:inherit}
-.field textarea{resize:vertical;min-height:130px;line-height:1.7}
-.field input::placeholder,.field textarea::placeholder{color:rgba(255,255,255,.4)}
-.editor-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
-.editor-actions button{padding:10px 22px;border-radius:999px;font-size:.82rem;cursor:pointer}
-.editor-actions .ghost{border:1px solid rgba(255,255,255,.3);background:transparent;color:var(--ice)}
-.editor-actions .primary{background:var(--lamp);border:0;color:var(--ink)}
 
 /* 雪 */
 .snow{position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden}
@@ -365,25 +353,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lamp);outl
       <h3 class="note-scroll__title" id="note-view-title"></h3>
       <p class="note-scroll__count" id="note-view-count"></p>
       <div class="note-list" id="note-list"></div>
-    </div>
-  </div>
-
-  <div class="modal" id="modal-note-edit" role="dialog" aria-modal="true" aria-label="写下祝福" aria-hidden="true">
-    <div class="modal__backdrop" data-close></div>
-    <button class="modal__close" data-close aria-label="关闭">×</button>
-    <div class="note-editor">
-      <h3>在信纸上留下祝福</h3>
-      <div class="scroll-pick" id="scroll-pick">
-        <button data-pick="0" class="is-active">信纸一</button>
-        <button data-pick="1">信纸二</button>
-        <button data-pick="2">信纸三</button>
-      </div>
-      <label class="field">昵称<input id="note-name" type="text" maxlength="20" placeholder="怎么称呼你"></label>
-      <label class="field">祝福<textarea id="note-input" rows="6" maxlength="500" placeholder="想说的话，长短都可以…"></textarea></label>
-      <div class="editor-actions">
-        <button id="note-cancel" class="ghost">取消</button>
-        <button id="note-save" class="primary">贴上信纸</button>
-      </div>
     </div>
   </div>
 </div>
@@ -1449,68 +1418,25 @@ document.getElementById('replay-btn').addEventListener('click', e => {
   setTimeout(placeHat, 50);
 });
 
-/* 三信纸留言：云端共享 + 本机缓存兜底 */
-const NOTE_KEY = 'elena20-notes';
+/* 三信纸祝福墙：展示人工汇总的留言；收集走外部表单，定期把新祝福更新进本页 */
 const SCROLL_NAMES = ['信纸一 · 初心', '信纸二 · 此刻', '信纸三 · 远方'];
 
-/* 云端数据库配置（LeanCloud 国内版）：在控制台创建应用与 Notes 表后填入三项；
-   留空时自动退回本机 localStorage，只自己可见。注意：这里只填 AppID / AppKey，
-   绝对不要把 MasterKey 写进网页。 */
-const LC = {
-  appId: '',
-  appKey: '',
-  serverUrl: '',
-  clazz: 'Notes'
-};
-const lcReady = () => !!(LC.appId && LC.appKey && LC.serverUrl);
+/* 外部祝福表单链接：填好后，点“写下祝福”会跳转过去；留空则按钮暂不跳转 */
+const NOTE_FORM_URL = 'https://ucn6qk7el3kl.feishu.cn/share/base/shrcnIIuXEWDZiuzN6HfRA8ReBc';
 
-let notes = [];
-try{ notes = JSON.parse(localStorage.getItem(NOTE_KEY)) || []; }catch(e){ notes = []; }
-notes.forEach(n => { if(typeof n.scroll !== 'number') n.scroll = 0; });
-function saveNotes(){ try{ localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); }catch(e){} }
-
-async function lcFetchNotes(){
-  const r = await fetch(`${LC.serverUrl.replace(/\/$/, '')}/1.1/classes/${LC.clazz}?order=-createdAt&limit=500`, {
-    headers: { 'X-LC-Id': LC.appId, 'X-LC-Key': LC.appKey }
-  });
-  if(!r.ok) throw new Error('cloud ' + r.status);
-  const data = await r.json();
-  return (data.results || []).map(o => ({
-    name: o.name || '一位朋友', text: o.text || '', date: o.date || '',
-    scroll: typeof o.scroll === 'number' ? o.scroll : 0, _id: o.objectId
-  }));
-}
-async function lcCreateNote(n){
-  const r = await fetch(`${LC.serverUrl.replace(/\/$/, '')}/1.1/classes/${LC.clazz}`, {
-    method: 'POST',
-    headers: { 'X-LC-Id': LC.appId, 'X-LC-Key': LC.appKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: n.name, text: n.text, date: n.date, scroll: n.scroll })
-  });
-  if(!r.ok) throw new Error('cloud ' + r.status);
-  return r.json();
-}
-async function refreshNotes(){
-  if(!lcReady()) return;
-  try{
-    const cloud = await lcFetchNotes();
-    notes = cloud;
-    saveNotes();
-  }catch(e){ /* 云端不可用时保留本机缓存 */ }
-}
+/* 已汇总的祝福清单：scroll 0/1/2 对应三张信纸，按下面顺序展示。
+   收集到新留言后，在这里追加 { name, date, scroll, text } 再重新部署即可。 */
+const WALL_NOTES = [
+  // { name: '一位朋友', date: '2026 · 12', scroll: 0, text: '……' },
+];
 
 const noteView = document.getElementById('modal-note-view');
-const noteEditor = document.getElementById('modal-note-edit');
 const noteList = document.getElementById('note-list');
 const noteTitle = document.getElementById('note-view-title');
 const noteCount = document.getElementById('note-view-count');
-const noteName = document.getElementById('note-name');
-const noteInput = document.getElementById('note-input');
-const noteSaveBtn = document.getElementById('note-save');
-const scrollPick = document.getElementById('scroll-pick');
-let pickScroll = 0;
 
 function renderViewer(scroll){
-  const list = notes.filter(n => n.scroll === scroll).reverse();
+  const list = WALL_NOTES.filter(n => n.scroll === scroll);
   noteTitle.textContent = SCROLL_NAMES[scroll];
   noteCount.textContent = list.length ? ('共 ' + list.length + ' 条祝福') : '这张信纸还空着，来写第一条吧';
   noteList.innerHTML = '';
@@ -1535,49 +1461,14 @@ function renderViewer(scroll){
   });
 }
 document.querySelectorAll('.scroll-hit').forEach(btn => {
-  btn.addEventListener('click', async e => {
+  btn.addEventListener('click', e => {
     e.stopPropagation();
-    await refreshNotes();
     renderViewer(Number(btn.dataset.scroll));
     openModal(noteView);
   });
 });
 document.getElementById('write-btn').addEventListener('click', () => {
-  noteName.value = ''; noteInput.value = '';
-  pickScroll = 0;
-  scrollPick.querySelectorAll('button').forEach((b, i) => b.classList.toggle('is-active', i === 0));
-  openModal(noteEditor);
-  setTimeout(() => noteName.focus(), 300);
-});
-scrollPick.querySelectorAll('button').forEach(b => {
-  b.addEventListener('click', () => {
-    pickScroll = Number(b.dataset.pick);
-    scrollPick.querySelectorAll('button').forEach(x => x.classList.toggle('is-active', x === b));
-  });
-});
-document.getElementById('note-cancel').addEventListener('click', () => closeModal(noteEditor));
-noteSaveBtn.addEventListener('click', async () => {
-  const text = noteInput.value.trim();
-  if(!text){ noteInput.focus(); return; }
-  const name = noteName.value.trim().slice(0, 20) || '一位朋友';
-  const date = new Date().toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric' });
-  const note = { name, text: text.slice(0, 500), date, scroll: pickScroll };
-  noteSaveBtn.disabled = true;
-  noteSaveBtn.textContent = '贴上信纸…';
-  let synced = true;
-  if(lcReady()){
-    try{ await lcCreateNote(note); }catch(e){ synced = false; }
-  }
-  notes.push(note);
-  saveNotes();
-  noteSaveBtn.disabled = false;
-  noteSaveBtn.textContent = '贴上信纸';
-  closeModal(noteEditor);
-  renderViewer(pickScroll);
-  openModal(noteView);
-  if(!synced) noteCount.textContent = '网络不畅，这条先存在本机，可能还没同步给大家';
-  const box = phone.getBoundingClientRect();
-  launchFirework(box.width * (.6 + .1 * pickScroll), box.height * .3);
+  if(NOTE_FORM_URL) window.open(NOTE_FORM_URL, '_blank', 'noopener');
 });
 
 /* ===== 封面弧形滚动文字 CurvedLoop（原生复刻，多副本错位铺满无缝循环） ===== */
