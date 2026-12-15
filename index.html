@@ -1424,11 +1424,10 @@ const SCROLL_NAMES = ['信纸一 · 初心', '信纸二 · 此刻', '信纸三 �
 /* 外部祝福表单链接：填好后，点“写下祝福”会跳转过去；留空则按钮暂不跳转 */
 const NOTE_FORM_URL = 'https://ucn6qk7el3kl.feishu.cn/share/base/shrcnIIuXEWDZiuzN6HfRA8ReBc';
 
-/* 已汇总的祝福清单：scroll 0/1/2 对应三张信纸，按下面顺序展示。
-   收集到新留言后，在这里追加 { name, date, scroll, text } 再重新部署即可。 */
+/* WALL_NOTES_START */
 const WALL_NOTES = [
-  // { name: '一位朋友', date: '2026 · 12', scroll: 0, text: '……' },
 ];
+/* WALL_NOTES_END */
 
 const noteView = document.getElementById('modal-note-view');
 const noteList = document.getElementById('note-list');
