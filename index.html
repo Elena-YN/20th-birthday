@@ -379,7 +379,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lamp);outl
         <button data-pick="2">信纸三</button>
       </div>
       <label class="field">昵称<input id="note-name" type="text" maxlength="20" placeholder="怎么称呼你"></label>
-      <label class="field">祝福<textarea id="note-input" rows="6" placeholder="想说的话，长短都可以…"></textarea></label>
+      <label class="field">祝福<textarea id="note-input" rows="6" maxlength="500" placeholder="想说的话，长短都可以…"></textarea></label>
       <div class="editor-actions">
         <button id="note-cancel" class="ghost">取消</button>
         <button id="note-save" class="primary">贴上信纸</button>
@@ -1449,13 +1449,54 @@ document.getElementById('replay-btn').addEventListener('click', e => {
   setTimeout(placeHat, 50);
 });
 
-/* 三信纸留言：不限人数、不限字数，localStorage 持久保存 */
+/* 三信纸留言：云端共享 + 本机缓存兜底 */
 const NOTE_KEY = 'elena20-notes';
 const SCROLL_NAMES = ['信纸一 · 初心', '信纸二 · 此刻', '信纸三 · 远方'];
+
+/* 云端数据库配置（LeanCloud 国内版）：在控制台创建应用与 Notes 表后填入三项；
+   留空时自动退回本机 localStorage，只自己可见。注意：这里只填 AppID / AppKey，
+   绝对不要把 MasterKey 写进网页。 */
+const LC = {
+  appId: '',
+  appKey: '',
+  serverUrl: '',
+  clazz: 'Notes'
+};
+const lcReady = () => !!(LC.appId && LC.appKey && LC.serverUrl);
+
 let notes = [];
 try{ notes = JSON.parse(localStorage.getItem(NOTE_KEY)) || []; }catch(e){ notes = []; }
 notes.forEach(n => { if(typeof n.scroll !== 'number') n.scroll = 0; });
 function saveNotes(){ try{ localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); }catch(e){} }
+
+async function lcFetchNotes(){
+  const r = await fetch(`${LC.serverUrl.replace(/\/$/, '')}/1.1/classes/${LC.clazz}?order=-createdAt&limit=500`, {
+    headers: { 'X-LC-Id': LC.appId, 'X-LC-Key': LC.appKey }
+  });
+  if(!r.ok) throw new Error('cloud ' + r.status);
+  const data = await r.json();
+  return (data.results || []).map(o => ({
+    name: o.name || '一位朋友', text: o.text || '', date: o.date || '',
+    scroll: typeof o.scroll === 'number' ? o.scroll : 0, _id: o.objectId
+  }));
+}
+async function lcCreateNote(n){
+  const r = await fetch(`${LC.serverUrl.replace(/\/$/, '')}/1.1/classes/${LC.clazz}`, {
+    method: 'POST',
+    headers: { 'X-LC-Id': LC.appId, 'X-LC-Key': LC.appKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: n.name, text: n.text, date: n.date, scroll: n.scroll })
+  });
+  if(!r.ok) throw new Error('cloud ' + r.status);
+  return r.json();
+}
+async function refreshNotes(){
+  if(!lcReady()) return;
+  try{
+    const cloud = await lcFetchNotes();
+    notes = cloud;
+    saveNotes();
+  }catch(e){ /* 云端不可用时保留本机缓存 */ }
+}
 
 const noteView = document.getElementById('modal-note-view');
 const noteEditor = document.getElementById('modal-note-edit');
@@ -1464,6 +1505,7 @@ const noteTitle = document.getElementById('note-view-title');
 const noteCount = document.getElementById('note-view-count');
 const noteName = document.getElementById('note-name');
 const noteInput = document.getElementById('note-input');
+const noteSaveBtn = document.getElementById('note-save');
 const scrollPick = document.getElementById('scroll-pick');
 let pickScroll = 0;
 
@@ -1493,8 +1535,9 @@ function renderViewer(scroll){
   });
 }
 document.querySelectorAll('.scroll-hit').forEach(btn => {
-  btn.addEventListener('click', e => {
+  btn.addEventListener('click', async e => {
     e.stopPropagation();
+    await refreshNotes();
     renderViewer(Number(btn.dataset.scroll));
     openModal(noteView);
   });
@@ -1513,16 +1556,26 @@ scrollPick.querySelectorAll('button').forEach(b => {
   });
 });
 document.getElementById('note-cancel').addEventListener('click', () => closeModal(noteEditor));
-document.getElementById('note-save').addEventListener('click', () => {
+noteSaveBtn.addEventListener('click', async () => {
   const text = noteInput.value.trim();
   if(!text){ noteInput.focus(); return; }
-  const name = noteName.value.trim() || '一位朋友';
+  const name = noteName.value.trim().slice(0, 20) || '一位朋友';
   const date = new Date().toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric' });
-  notes.push({ name, text, date, scroll: pickScroll });
+  const note = { name, text: text.slice(0, 500), date, scroll: pickScroll };
+  noteSaveBtn.disabled = true;
+  noteSaveBtn.textContent = '贴上信纸…';
+  let synced = true;
+  if(lcReady()){
+    try{ await lcCreateNote(note); }catch(e){ synced = false; }
+  }
+  notes.push(note);
   saveNotes();
+  noteSaveBtn.disabled = false;
+  noteSaveBtn.textContent = '贴上信纸';
   closeModal(noteEditor);
   renderViewer(pickScroll);
   openModal(noteView);
+  if(!synced) noteCount.textContent = '网络不畅，这条先存在本机，可能还没同步给大家';
   const box = phone.getBoundingClientRect();
   launchFirework(box.width * (.6 + .1 * pickScroll), box.height * .3);
 });
