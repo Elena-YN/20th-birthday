@@ -392,8 +392,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--lamp);outl
 <script>
 const phone = document.getElementById('phone');
 const scenes = [...document.querySelectorAll('.scene')];
+function preload(urls){ urls.forEach(u => { const i = new Image(); i.src = u; }); }
 function goTo(id){
   scenes.forEach(s => s.classList.toggle('is-active', s.id === id));
+  if(id === 'scene-house') preload(['assets/ending-mobile.jpg', 'assets/card-mobile-cut.png', 'assets/record-player-new-cut.png']);
 }
 /* ===== SlingButton 一比一复刻：拉弓蓄力 · 松手弹射 · 弹丸 + 小礼花 ===== */
 const slingRoot = document.getElementById('sling');
@@ -566,6 +568,7 @@ document.addEventListener('keydown', e => {
 document.getElementById('btn-tickets').addEventListener('click', () => {
   openModal(modalTickets);
   resetTicketFolder();
+  preload(TICKETS.map(t => t.photo));
 });
 document.getElementById('btn-card').addEventListener('click', () => {
   setTrack('card');
