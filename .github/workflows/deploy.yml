@@ -4,10 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Sync notes from Feishu"]
-    branches: [main]
-    types: [completed]
 
 permissions:
   contents: read
