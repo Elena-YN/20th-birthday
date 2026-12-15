@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync notes from Feishu"]
+    branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
@@ -23,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || '' }}
       - name: Set up Pages
         uses: actions/configure-pages@v5
         with:
